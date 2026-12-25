@@ -16,7 +16,7 @@ Viterbi „die beste Auswertung“ ist; die Messung zeigt etwas anderes.
 ## Modell
 
 Zustände sind 10-m-Stücke eines 7 × 7-Straßengitters (252, 420 oder 840 Stücke je nach Straßenabstand 30, 50 oder 100 m). Die Messung ist die GPS-Position (Gauß um die Stückmitte).
-Der Übergang bevorzugt eine Weiterfahrt um etwa ein Stück je Sekunde entlang des Netzes: Gewicht $\exp(-|d - \ell|/\beta)$ mit $\ell$ = 10 m, $\beta$ = 5 m für Netzabstand $d \le 30$ m
+Der Übergang bevorzugt einen Schritt von etwa einem Stück je Sekunde entlang des Netzes, ohne Richtung (vorwärts so wahrscheinlich wie zurück; Stehenbleiben ist möglich): Gewicht $\exp(-|d - \ell|/\beta)$ mit $\ell$ = 10 m, $\beta$ = 5 m für Netzabstand $d \le 30$ m
 (an die Arbeit von Newson und Krumm angelehnt, aber vereinfacht). Die Übergänge sind dünn besetzt; die Rechnung läuft über Nachbarlisten, die dichte Matrix gibt es nur als Gegenprobe. Die
 wahre Fahrt ist ein Zufallsweg, der eine Zelle je Sekunde zurücklegt und nie sofort umkehrt. Formeln im 📐-Expander, Kern in `hmd_algorithm.py`. Kein Straßennetz einer Stadt: ein eigenes Gitter.
 
@@ -30,22 +30,22 @@ Drei Experimente auf Knopfdruck, je über 30 feste Fahrten (`SWEEP_SEEDS`):
 
 ## Befunde (gemessen, keine Behauptungen)
 
-Alle Zahlen: Mittel über 30 feste Fahrten à 60 s, Trefferquote = Anteil der Sekunden mit Netzabstand zur wahren Stelle höchstens 15 m; `tests/test_claims.py` rechnet jede nach.
+Alle Zahlen: Mittel über 30 feste Fahrten à 60 s; das Modell nimmt das wahre GPS-Rauschen an (×1,0), wo nichts anderes dasteht. Trefferquote = Anteil der Sekunden mit Netzabstand zur wahren Stelle höchstens 15 m; `tests/test_claims.py` rechnet jede nach.
 
 | Frage | Befund |
 |---|---|
 | Was bringt das Modell gegen „nächste Straße“? | Bei 20 m Rauschen (Netz 100 m): nächste Straße **39 %**, Filter **62 %**, Glätter **90 %**, Viterbi **87 %**. |
-| Woher kommt der Gewinn? | Vom **Blick in die Zukunft**: Glätter und Viterbi liegen bei allen fünf Rauschstufen weniger als 7 Punkte auseinander, der Glätter ist bei 10 bis 30 m etwas besser (98/90/79 % gegen 96/87/75 %). |
-| Was garantiert Viterbi dann? | Einen **zulässigen** Weg: **0 %** unmögliche Sprünge in allen Einstellungen. Der Filter springt bei 30 m in etwa **4 %** der Sekunden an unerreichbare Stellen, bei 60 m in etwa **10 %**, die „nächste Straße“ in 11 % bis über 80 %. Der Glätter liegt unter 1 %, garantiert es aber nicht. |
+| Woher kommt der Zuwachs über den Filter? | Vom **Blick in die Zukunft** (bei 20 m: Filter 62 %, Glätter 90 %; schon der Filter bringt 39 auf 62 %). Glätter und Viterbi liegen bei 100 m Straßenabstand an allen fünf Rauschstufen höchstens 4 Punkte auseinander: bei 10 bis 30 m der Glätter vorn (98/90/79 % gegen 96/87/75 %), bei 45 und 60 m Viterbi um 0,9 Punkte (64,6 gegen 63,7 %, 52,2 gegen 51,3 %). Bei 30 m Straßenabstand liegt der Glätter an jeder Stufe vorn, bei 60 m Rauschen um 11,8 Punkte. |
+| Was garantiert Viterbi dann? | Einen **zulässigen** Weg: **0 %** unmögliche Sprünge in allen Einstellungen (folgt aus dem Modell, das nur Übergänge bis 30 m erlaubt). Bei 100 m Straßenabstand: der Filter springt bei 30 m in etwa **4 %** der Sekunden an unerreichbare Stellen, bei 60 m in etwa **10 %**, die „nächste Straße“ in 11 % bis über 80 %. Der Glätter liegt unter 1 %, garantiert es aber nicht. |
 | Engeres Netz | Bei 30 m Rauschen: Glätter **56 %** (Straßenabstand 30 m) gegen **79 %** (100 m); Viterbi **48 %** gegen **75 %**. |
-| Sind die Wahrscheinlichkeiten ehrlich? | Auf Daten aus dem Modell selbst ja: Filter 54 % Modell-Sicherheit gegen 56 % Treffer, Glätter 68 % gegen 67 %. Auf der simulierten Fahrt (30 m, Netz 50 m) ist der **Filter überselbstsicher** (52 % gegen 41 %), der Glätter nicht (68 % gegen 72 %); glaubt das Modell dem GPS nur halb so viel Rauschen, sind es 72 % gegen 42 %. |
+| Sind die Wahrscheinlichkeiten ehrlich? | Auf Daten aus dem Modell selbst ja: Filter 54 % Modell-Sicherheit gegen 56 % Treffer, Glätter 68 % gegen 67 %. Auf der simulierten Fahrt (30 m, Netz 50 m) ist der **Filter überselbstsicher** (52 % gegen 41 %), der Glätter nicht (68 % gegen 72 %); glaubt das Modell dem GPS nur halb so viel Rauschen, sind es beim Filter 72 % gegen 42 % und beim Glätter 85 % gegen 61 %. |
 
 ## Ehrliche Grenzen
 
 - **Die Wahrheit ist ein Zufallsweg auf einem Gitter, kein echtes Straßennetz.** Es gibt keine Einbahnstraßen, Geschwindigkeiten, Brücken oder echte GPS-Fehlermuster.
-- **Die Übergangsparameter sind von Hand gesetzt** ($\beta$ = 5 m) und nicht aus Daten gelernt; die Überselbstsicherheit des Filters zeigt, was passiert, wenn das Modell nicht zur Fahrt passt.
+- **Die Übergangsparameter sind von Hand gesetzt** ($\beta$ = 5 m) und nicht aus Daten gelernt; die Überselbstsicherheit (beim Filter schon mit genauem Rauschen, beim Glätter erst bei zu klein angenommenem) zeigt, was passiert, wenn das Modell nicht zur Fahrt passt.
 - **Treffer sind an einem Radius gemessen** (15 m); ein Treffer heißt nicht „richtige Straße“, wenn parallele Straßen näher als 15 m liegen (hier ab 30 m Abstand nicht der Fall).
-- **Viterbi ist hier nicht besser als der Glätter.** Das ist die Aussage der Messung, nicht eine Frage der Implementierung: die Rechnung ist mit Aufzählung aller Pfade und mit Dijkstra im Trellis geprüft.
+- **Viterbi ist hier bei der Trefferquote nicht durchweg besser als der Glätter.** Nimmt das Modell das wahre Rauschen an, liegt er nur bei 100 m Straßenabstand und 45 bis 60 m Rauschen knapp vorn; nimmt es doppelt so viel an, liegt er bei 100 m Abstand und 30 bis 60 m Rauschen um 10 bis 21 Punkte vorn und bei 50 m Abstand und 30 m Rauschen um 9 Punkte. Er sucht den wahrscheinlichsten Weg, nicht die meisten Treffer je Sekunde, und das Ergebnis liegt nicht an der Implementierung: die Rechnung ist mit Aufzählung aller Pfade und mit Dijkstra im Trellis geprüft.
 - **Kleine Stichprobe:** 30 Fahrten; einzelne Prozentpunkte sind Zufall.
 - **Die Modell-Sicherheit** ist als Wahrscheinlichkeitsmasse im Trefferradius um die wahrscheinlichste Stelle definiert; sie ist nicht die Wahrscheinlichkeit, auf der „richtigen Straße“ zu sein.
 

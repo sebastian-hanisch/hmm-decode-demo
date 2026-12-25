@@ -31,7 +31,29 @@ def test_the_future_is_what_helps_not_viterbi(sigma_rows):
     for s in C.SIGMA_SWEEP:
         h = sigma_rows[s]["hit"]
         assert h["smoother"] > h["filter"] + 0.08 and h["filter"] > h["snap"]
-        assert abs(h["smoother"] - h["viterbi"]) < 0.07
+        assert abs(h["smoother"] - h["viterbi"]) <= 0.045
+    for s in (10.0, 20.0, 30.0):
+        assert sigma_rows[s]["hit"]["smoother"] > sigma_rows[s]["hit"]["viterbi"]
+    for s in (45.0, 60.0):                                                     # bei viel Rauschen liegt Viterbi knapp vorn
+        assert 0.0 < sigma_rows[s]["hit"]["viterbi"] - sigma_rows[s]["hit"]["smoother"] < 0.03
+
+
+def test_viterbi_is_far_ahead_when_the_model_assumes_twice_the_noise():
+    """README, Grenzen: bei ×2,0 liegt Viterbi bei 100 m und 30 bis 60 m Rauschen 10 bis 21 Punkte vorn, bei 50 m und 30 m Rauschen 9 Punkte."""
+    wide = {r["sigma"]: r["hit"] for r in ev.sweep_sigma(ev.Settings(spacing=100, assumed=2.0))}
+    gaps = [wide[s]["viterbi"] - wide[s]["smoother"] for s in (30.0, 45.0, 60.0)]
+    assert min(gaps) == pytest.approx(0.10, abs=0.01) and max(gaps) == pytest.approx(0.21, abs=0.015)
+    mid = {r["sigma"]: r["hit"] for r in ev.sweep_sigma(ev.Settings(spacing=50, assumed=2.0))}
+    assert mid[30.0]["viterbi"] - mid[30.0]["smoother"] == pytest.approx(0.093, abs=0.015)
+
+
+@pytest.mark.parametrize("spacing", [30, 50])
+def test_on_dense_networks_the_smoother_is_ahead_at_every_noise_level(spacing):
+    rows = ev.sweep_sigma(ev.Settings(spacing=spacing))
+    gaps = [r["hit"]["smoother"] - r["hit"]["viterbi"] for r in rows]
+    assert min(gaps) > 0.0
+    if spacing == 30:
+        assert max(gaps) == pytest.approx(0.118, abs=0.03)
 
 
 def test_filter_jumps_viterbi_never(sigma_rows):

@@ -173,10 +173,10 @@ st.markdown("## ❓ Kernfrage: Was bringt der Blick in die Zukunft, und was gara
 gain = a.hit["smoother"] - a.hit["filter"]
 diff = a.hit["viterbi"] - a.hit["smoother"]
 if abs(diff) <= 0.03:
-    vs = "Viterbi und der Glätter liegen auf dieser Fahrt dicht beieinander: der Gewinn kommt vom Blick in die Zukunft."
+    vs = "Viterbi und der Glätter liegen auf dieser Fahrt dicht beieinander" + ("; der Zuwachs über den Filter kommt vom Blick in die Zukunft." if gain > 0 else ".")
 elif diff > 0:
-    vs = (f"Viterbi ist auf **dieser** Fahrt {100 * diff:.0f} Punkte besser als der Glätter; im Mittel über {len(C.SWEEP_SEEDS)} Fahrten liegen beide dicht beieinander "
-          "(Experiment 1): ein einzelner Weg kann so ausgehen.")
+    vs = (f"Viterbi ist auf **dieser** Fahrt {100 * diff:.0f} Punkte besser als der Glätter; wer im Mittel über {len(C.SWEEP_SEEDS)} Fahrten vorn liegt, zeigt Experiment 1 "
+          "(ein einzelner Weg kann anders ausgehen).")
 else:
     vs = f"Der Glätter ist auf dieser Fahrt {-100 * diff:.0f} Punkte besser als Viterbi: die wahrscheinlichste Einzel-Sekunde ist nicht der wahrscheinlichste gemeinsame Weg."
 if a.jumps["filter"] > 0.005:
@@ -209,10 +209,21 @@ if rows is not None:
         st.plotly_chart(build_sigma_jumps(rows), width="stretch", key="sigma_jumps_chart")
     mid = next(r for r in rows if r["sigma"] == 30.0)
     top = rows[-1]
+    far = max(rows, key=lambda r: abs(r["hit"]["smoother"] - r["hit"]["viterbi"]))
+    gap = f"{100 * abs(far['hit']['smoother'] - far['hit']['viterbi']):.1f}".replace(".", ",")
+    ahead = [f"{r['sigma']:.0f}" for r in rows if r["hit"]["viterbi"] > r["hit"]["smoother"]]
+    if not ahead:
+        order = "Der Glätter liegt bei jeder Stufe vorn oder gleichauf."
+    elif len(ahead) == len(rows):
+        order = "Viterbi liegt bei jeder Stufe vorn."
+    else:
+        levels = ahead[0] if len(ahead) == 1 else f"{', '.join(ahead[:-1])} und {ahead[-1]}"
+        order = f"Viterbi liegt bei {levels} m Rauschen vorn, sonst der Glätter."
     st.info(
         f"Bei 30 m Rauschen: nächste Straße {pct(mid['hit']['snap'])}, Filter {pct(mid['hit']['filter'])}, Glätter {pct(mid['hit']['smoother'])}, Viterbi {pct(mid['hit']['viterbi'])}. "
-        f"Der Filter springt dann in {pct(mid['jumps']['filter'], 1)} der Sekunden an unerreichbare Stellen, Viterbi nie ({pct(mid['jumps']['viterbi'], 1)}). Bei 60 m: Glätter {pct(top['hit']['smoother'])}, Viterbi {pct(top['hit']['viterbi'])}. "
-        "**Glätter und Viterbi liegen bei der Trefferquote dicht beieinander; der Glätter ist an vielen Stellen sogar etwas besser.** Viterbi garantiert dafür einen **zulässigen** Weg."
+        f"Der Filter springt dann in {pct(mid['jumps']['filter'], 1)} der Sekunden an unerreichbare Stellen, Viterbi nie ({pct(mid['jumps']['viterbi'], 1)}, das folgt aus dem Modell: es erlaubt nur Übergänge bis {C.JUMP_DIST:.0f} m). Bei 60 m: Glätter {pct(top['hit']['smoother'])}, Viterbi {pct(top['hit']['viterbi'])}. "
+        f"**Glätter und Viterbi liegen bei der Trefferquote höchstens {gap} Punkte auseinander** (größter Abstand bei {far['sigma']:.0f} m Rauschen: Glätter {pct(far['hit']['smoother'])}, Viterbi {pct(far['hit']['viterbi'])}). "
+        f"{order} Viterbi garantiert dafür einen **zulässigen** Weg."
     )
 
 st.subheader("🔬 Experiment 2: Wie wirkt ein engeres Straßennetz?")
@@ -221,9 +232,16 @@ srows = run_experiment("spacing", _sweep_spacing, settings, f"▶ Experiment 2 r
 if srows is not None:
     st.plotly_chart(build_spacing_chart(srows), width="stretch", key="spacing_chart")
     tight, wide = srows[0], srows[-1]
+    if tight["hit"]["smoother"] < wide["hit"]["smoother"] - 0.005:
+        closer = "als das GPS-Rauschen" if settings.sigma > tight["spacing"] else "beieinander"
+        why = f": parallele Straßen liegen näher {closer}, die Verwechslung nimmt zu."
+    else:
+        why = ": bei diesen Einstellungen kostet das engere Netz den Glätter höchstens einen halben Punkt."
+    change = tight["hit"]["filter"] - wide["hit"]["filter"]
+    verb = "fällt" if change < -0.005 else "steigt" if change > 0.005 else "bleibt etwa gleich und geht"
     st.info(
-        f"Bei {tight['spacing']} m Straßenabstand erreicht der Glätter {pct(tight['hit']['smoother'])}, bei {wide['spacing']} m {pct(wide['hit']['smoother'])}: "
-        f"parallele Straßen liegen näher als das GPS-Rauschen, die Verwechslung nimmt zu. Der Filter fällt von {pct(wide['hit']['filter'])} auf {pct(tight['hit']['filter'])}."
+        f"Bei {tight['spacing']} m Straßenabstand erreicht der Glätter {pct(tight['hit']['smoother'])}, bei {wide['spacing']} m {pct(wide['hit']['smoother'])}{why} "
+        f"Der Filter {verb} von {pct(wide['hit']['filter'])} auf {pct(tight['hit']['filter'])}."
     )
 
 st.subheader("🔬 Experiment 3: Sind die Wahrscheinlichkeiten ehrlich?")
@@ -241,7 +259,7 @@ if cal is not None:
         f"**Selbstprüfung:** Werden die Fahrten aus dem Übergangsmodell selbst gezogen, stimmen Sicherheit und Trefferquote überein (Filter {pct(sc['filter']['conf'])} gegen {pct(sc['filter']['hit'])}, "
         f"Glätter {pct(sc['smoother']['conf'])} gegen {pct(sc['smoother']['hit'])}): die Rechnung ist in Ordnung. Auf der simulierten Fahrt mit genauem Rauschen liegt der Filter bei "
         f"{pct(one['filter']['conf'])} Sicherheit gegen {pct(one['filter']['hit'])} Trefferquote, der Glätter bei {pct(one['smoother']['conf'])} gegen {pct(one['smoother']['hit'])}; "
-        f"glaubt das Modell dem GPS zu sehr (×0,5), sind es {pct(half['filter']['conf'])} gegen {pct(half['filter']['hit'])} beim Filter. Die Abweichung kommt von der Modellannahme "
+        f"glaubt das Modell dem GPS zu sehr (×0,5), sind es {pct(half['filter']['conf'])} gegen {pct(half['filter']['hit'])} beim Filter und {pct(half['smoother']['conf'])} gegen {pct(half['smoother']['hit'])} beim Glätter. Die Abweichung kommt von der Modellannahme "
         "(Übergänge von Hand gesetzt, die wahre Fahrt hält sich nicht daran), nicht von der Rechnung."
     )
 
@@ -254,7 +272,7 @@ st.markdown(
     """
 | Annahme | Was passiert, wenn sie verletzt ist | Wer setzt an |
 |---|---|---|
-| **Die Übergangswahrscheinlichkeiten stimmen** | Sie sind hier von Hand gesetzt (Weiterfahrt um etwa ein Stück je Sekunde, Streuung 5 m). Passen sie nicht zur Fahrt, sind die Wahrscheinlichkeiten nicht ehrlich (Experiment 3). | Parameter aus Daten lernen (Baum-Welch) |
+| **Die Übergangswahrscheinlichkeiten stimmen** | Sie sind hier von Hand gesetzt (Schritt von etwa einem Stück je Sekunde, vorwärts so wahrscheinlich wie zurück, β = 5 m). Passen sie nicht zur Fahrt, sind die Wahrscheinlichkeiten nicht ehrlich (Experiment 3). | Parameter aus Daten lernen (Baum-Welch) |
 | **Das Rauschen ist bekannt und gaußsch** | Systematische Fehler (Hochhausschluchten) machen die Messung auf einer falschen Straße plausibel. | Robuste Messmodelle |
 | **Der Zustandsraum ist klein genug** | Hier 252 bis 840 Stücke; für ein Stadtnetz braucht man eine Kandidatenauswahl je Messung, wie sie in der Praxis üblich ist. | Kandidatenauswahl |
 | **Ein Fahrzeug, eine Spur** | Mehrere Fahrzeuge brauchen eine Zuordnung der Messungen. | Mehrzielverfolgung |
@@ -273,13 +291,13 @@ $A_{ij} \propto \exp(-|d_{ij} - \ell|/\beta)$ für Netzabstand $d_{ij} \le 3\ell
 
 **Filter (Vorwärts).** $\alpha_t(j) \propto b_j(z_t)\sum_i \alpha_{t-1}(i) A_{ij}$, normiert; $\alpha_t(j) = P(x_t = j \mid z_{1:t})$. Je Sekunde $\hat x_t = \arg\max_j \alpha_t(j)$.
 
-**Glätter (Vorwärts-Rückwärts).** $\beta_t(i) \propto \sum_j A_{ij}\, b_j(z_{t+1})\,\beta_{t+1}(j)$, $\gamma_t(j) \propto \alpha_t(j)\beta_t(j) = P(x_t = j \mid z_{1:T})$. Je Sekunde $\hat x_t = \arg\max_j \gamma_t(j)$.
+**Glätter (Vorwärts-Rückwärts).** $\rho_t(i) \propto \sum_j A_{ij}\, b_j(z_{t+1})\,\rho_{t+1}(j)$, $\gamma_t(j) \propto \alpha_t(j)\rho_t(j) = P(x_t = j \mid z_{1:T})$. Je Sekunde $\hat x_t = \arg\max_j \gamma_t(j)$.
 Die Folge dieser Maxima ist **nicht** der wahrscheinlichste Weg und muss nicht zusammenhängen.
 
 **Viterbi.** $\delta_t(j) = \max_i\bigl[\delta_{t-1}(i) + \log A_{ij}\bigr] + \log b_j(z_t)$, Rückverfolgung über die Argmax-Zeiger; der Weg maximiert $P(x_{1:T}, z_{1:T})$.
 Mit Kosten $c = -\log A_{ij} - \log b_j(z_t)$ ist das ein **kürzester Weg** im Trellis (Zeitschicht $t$, Knoten $j$): dasselbe Problem wie in der Kürzeste-Wege-Linie, nur auf einem Graphen aus $T \cdot N$ Knoten.
 
-**Aufwand.** Mit den dünnen Übergängen $O(T \cdot N \cdot K)$ je Verfahren ($K$ = Nachbarn je Stück, hier höchstens 15), dicht $O(T N^2)$.
+**Aufwand.** Mit den dünnen Übergängen $O(T \cdot N \cdot K)$ je Verfahren ($K$ = in einer Sekunde erreichbare Stücke je Ausgangsstück, hier höchstens 15), dicht $O(T N^2)$.
 
 **Literatur.** P. Newson, J. Krumm (2009), *Hidden Markov Map Matching Through Noise and Sparseness*, Proceedings of the 17th ACM SIGSPATIAL International Conference on Advances in Geographic
 Information Systems (Seattle). Dort sind Zustände Straßensegmente, die Messwahrscheinlichkeit ein Gauß um den Abstand zum Segment und der Übergang exponentiell in der Differenz von Luftlinie
