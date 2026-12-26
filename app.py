@@ -87,6 +87,17 @@ Weiter unten: drei Experimente (**🔬**), **🚧 Wo die Annahmen enden** und de
 """
 )
 
+# erklaerseite:einfach:start (erzeugt von tools/set_demo_explainer.py (Website-Repo) aus tools/content/explainers/gps-auf-die-strasse-erklaert.json, nicht von Hand ändern)
+with st.expander("💬 In einfachen Worten"):
+    st.markdown(
+        """
+Ein Fahrzeug fährt durch ein Straßennetz, und das GPS meldet seine Position verrauscht. Auf welcher Straße war es? Jedes Mal die nächste zu nehmen, kann die Spur springen lassen. Diese Demo verbindet deshalb die Messung mit der Annahme, wie weit ein Wagen je Sekunde im Netz kommt. Der **Filter** nutzt nur die Messungen bis jetzt, der **Glätter** auch die späteren, und **Viterbi** sucht den wahrscheinlichsten Weg als Ganzes. So sehen Sie, was die späteren Messungen bringen und wann die angezeigte Sicherheit zu hoch ist. Die Fahrten sind erfunden.
+
+[Ausführlich und verständlich erklärt, mit Fachteil](https://sebastianhanisch.net/gps-auf-die-strasse-erklaert.html)
+        """
+    )
+# erklaerseite:einfach:end
+
 with st.expander("So funktionieren die drei Auswertungen", expanded=True):
     st.markdown(
         """
@@ -283,6 +294,27 @@ st.markdown(
 st.markdown("---")
 
 with st.expander("📐 Mathematische Formulierung"):
+    # erklaerseite:lesehilfe:start (erzeugt von tools/set_demo_explainer.py (Website-Repo) aus tools/content/explainers/gps-auf-die-strasse-erklaert.json, nicht von Hand ändern)
+    st.markdown(
+        r"""
+**Lesehilfe.** Gegeben sind ein Straßennetz aus kurzen Stücken und eine Folge verrauschter GPS-Messungen. Gesucht ist, auf welchem Stück das Fahrzeug war: je Sekunde einzeln (Filter, Glätter) oder als ein zusammenhängender Weg (Viterbi).
+
+| Symbol | Bedeutung |
+|---|---|
+| $x_t$, $z_t$ | Straßenstück und GPS-Messung zur Sekunde $t$ |
+| $N$, $T$ | Zahl der Straßenstücke, Zahl der Sekunden |
+| $A_{ij}$ | Wahrscheinlichkeit, in einer Sekunde von Stück $i$ nach Stück $j$ zu kommen |
+| $b_j(z)$, $c_j$, $\sigma$ | Gewicht der Messung $z$ für Stück $j$, Mitte des Stücks, Streuung des GPS |
+| $d_{ij}$, $\ell$ | Abstand im Netz zwischen zwei Stücken, Länge eines Stücks |
+| $\beta$ | ohne Index: Maßstab des Übergangs in Metern; je größer, desto eher sind Abweichungen von einem Stück je Sekunde möglich |
+| $\alpha_t$, $\gamma_t$ | Wahrscheinlichkeiten von Filter und Glätter |
+| $\beta_t$ | mit Zeitindex: Hilfsgröße der Rückwärtsrechnung |
+| $\delta_t$ | Wert des besten Weges bis zur Sekunde $t$ bei Viterbi |
+
+[Schritt für Schritt erklärt, mit Herleitung und Literatur](https://sebastianhanisch.net/gps-auf-die-strasse-erklaert.html#fachleute)
+        """
+    )
+    # erklaerseite:lesehilfe:end
     st.markdown(
         r"""
 **Modell.** Zustände $x_t \in \{1, \dots, N\}$ (Straßenstücke), Start $\pi$, Übergang $A_{ij} = P(x_{t+1}=j \mid x_t=i)$, Messmodell $b_j(z) = p(z \mid x=j)$.
